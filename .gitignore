@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data (re-downloaded by src/download_data.py)
+data/
+
+# OS / editors
+.DS_Store
+.vscode/

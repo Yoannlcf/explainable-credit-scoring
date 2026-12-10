@@ -1,0 +1,27 @@
+# Run the test suite on GitHub's servers every time code is pushed to main
+# or a pull request is opened. The result appears as a green check or a red cross.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest   # a fresh Linux machine, created for each run and deleted after
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip         # reuse downloaded packages between runs: faster
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run the tests
+        run: python -m pytest -v
