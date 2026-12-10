@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (session 1: data download and first exploration)
+> Status: 🚧 work in progress (V1: data cleaning and exploratory analysis)
 
 ## Dataset
 
@@ -22,6 +22,8 @@ python -m pip install -r requirements.txt
 
 python -m src.download_data   # downloads the data into data/raw/
 python -m src.explore         # prints a first overview of the dataset
+python -m src.clean           # quality checks + cleaned data in data/processed/
+python -m src.analyze         # default rate by segment (SQL on Parquet with DuckDB)
 ```
 
 ## Automated tests
@@ -37,7 +39,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 
 **V1**
 - [x] Data download, first exploration, tests and CI from day one
-- [ ] Cleaning and exploratory analysis (key findings)
+- [x] Cleaning, 10 data quality checks and exploratory analysis
 - [ ] Baseline model: logistic regression (ROC-AUC, Gini)
 - [ ] Calibration (reliability curve, Brier score) and business decision threshold
 - [ ] Gradient boosting (LightGBM) with cross-validation
