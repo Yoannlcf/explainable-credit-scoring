@@ -7,7 +7,6 @@ Run from the project root (after src.clean):
     python -m src.train_baseline
 """
 
-from pathlib import Path
 
 import joblib
 import mlflow
@@ -16,13 +15,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.clean import CLEAN_PATH
+from src.config import BASELINE_MODEL_PATH, CLEAN_PATH
 from src.features import split_train_test
 from src.calibration import brier_score
 from src.metrics import credit_metrics
 from src.tracking import log_model, start_run
 
-MODEL_PATH = Path("models") / "baseline_logreg.joblib"
+MODEL_PATH = BASELINE_MODEL_PATH
 
 
 def build_model() -> Pipeline:

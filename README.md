@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (V1: REST API)
+> Status: ✅ V1 complete (V2 planned, see the roadmap)
 
 ## Dataset
 
@@ -127,6 +127,16 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 }
 ```
 
+## Docker
+
+The API runs in a Docker image built from `requirements-api.txt` only (no MLflow or DuckDB:
+smaller image, smaller attack surface). The image runs as a non-root user and has a health check on `/health`.
+
+```bash
+python -m src.pipeline --skip-download   # the image copies the trained model: train first
+docker compose up --build                # then open http://127.0.0.1:8000/docs
+```
+
 ## Getting started
 
 ```bash
@@ -134,6 +144,8 @@ python -m venv .venv
 # Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
 # macOS only, needed by LightGBM: brew install libomp
+
+python -m src.pipeline        # runs every step below, in order (about 1 minute)
 
 python -m src.download_data   # downloads the data into data/raw/
 python -m src.explore         # prints a first overview of the dataset
@@ -177,7 +189,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Explainability with SHAP: global importance and feature effects
 - [x] Explainability per client: reason codes
 - [x] REST API with FastAPI (`/predict` returns probability, decision and reasons)
-- [ ] Docker
+- [x] Docker image of the API, one-command pipeline
 
 **V2**
 - [ ] MLflow model registry, API loads the production model

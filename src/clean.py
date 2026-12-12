@@ -7,13 +7,10 @@ Run from the project root:
     python -m src.clean
 """
 
-from pathlib import Path
 
 import pandas as pd
 
-from src.download_data import RAW_PATH
-
-CLEAN_PATH = Path("data") / "processed" / "credit_clean.parquet"
+from src.config import CLEAN_PATH, RAW_PATH
 
 # Codes documented by the dataset author (Yeh, 2009).
 EDUCATION_OTHER = 4  # 1 = graduate school, 2 = university, 3 = high school, 4 = others

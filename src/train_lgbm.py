@@ -9,7 +9,6 @@ Run from the project root (after src.train_baseline):
     python -m src.train_lgbm
 """
 
-from pathlib import Path
 
 import joblib
 import mlflow
@@ -20,13 +19,13 @@ from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
 from src.calibration import brier_score
-from src.clean import CLEAN_PATH
+from src.config import CLEAN_PATH, LGBM_MODEL_PATH
 from src.features import RANDOM_STATE, split_train_test
 from src.metrics import credit_metrics
 from src.tracking import log_model, start_run
 from src.train_baseline import MODEL_PATH as BASELINE_PATH
 
-MODEL_PATH = Path("models") / "lgbm.joblib"
+MODEL_PATH = LGBM_MODEL_PATH
 
 # Hyperparameters: settings chosen by us, not learned from the data.
 PARAMS = {

@@ -1,0 +1,9 @@
+# Only what the API needs at runtime (used by the Docker image: smaller and faster to build).
+# Same versions as requirements.txt.
+pandas==3.1.2
+scikit-learn==1.10.0
+lightgbm==4.7.0
+shap==0.54.1
+matplotlib==3.11.2
+fastapi==0.168.0
+uvicorn==0.56.0

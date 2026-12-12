@@ -17,11 +17,11 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from src.features import FEATURES
+from src.config import LGBM_MODEL_PATH
 from src.reasons import THRESHOLD, explain_client
-from src.train_lgbm import MODEL_PATH
 
 # The tests point this variable to a small model trained on the fly.
-MODEL_FILE = Path(os.environ.get("MODEL_PATH", MODEL_PATH))
+MODEL_FILE = Path(os.environ.get("MODEL_PATH", LGBM_MODEL_PATH))
 
 # Repayment status: -2 = no consumption, -1 = paid in full, 0 = revolving credit, 1..9 = months late.
 PayStatus = Field(ge=-2, le=9)

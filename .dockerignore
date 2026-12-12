@@ -1,0 +1,17 @@
+# Keep the build context small: only src/, requirements-api.txt and the model are needed.
+.git
+.github
+.venv
+__pycache__/
+.pytest_cache/
+data/
+docs/
+tests/
+mlruns/
+mlartifacts/
+mlflow.db
+*.md
+.DS_Store
+# models/: only the LightGBM model goes into the image
+models/*
+!models/lgbm.joblib

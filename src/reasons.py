@@ -20,9 +20,8 @@ import numpy as np
 import pandas as pd
 import shap
 
-from src.clean import CLEAN_PATH
+from src.config import CLEAN_PATH, LGBM_MODEL_PATH
 from src.features import split_train_test
-from src.train_lgbm import MODEL_PATH
 
 # Threshold found in src.evaluate for LightGBM (missed defaulter = 5x a refused good client).
 THRESHOLD = 0.18
@@ -107,7 +106,7 @@ def print_report(title: str, result: dict) -> None:
 def main() -> None:
     df = pd.read_parquet(CLEAN_PATH)
     _, X_test, _, _ = split_train_test(df)
-    model = joblib.load(MODEL_PATH)
+    model = joblib.load(LGBM_MODEL_PATH)
     explainer = shap.TreeExplainer(model)  # built once, reused for every client
 
     proba = pd.Series(model.predict_proba(X_test)[:, 1], index=X_test.index)

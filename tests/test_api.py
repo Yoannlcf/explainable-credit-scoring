@@ -72,3 +72,13 @@ def test_missing_field_is_rejected(client):
     incomplete = {key: value for key, value in LATE_CLIENT.items() if key != "pay_1"}
 
     assert client.post("/predict", json=incomplete).status_code == 422
+
+
+def test_api_stays_light():
+    # The Docker image only installs requirements-api.txt: the API must not import MLflow or DuckDB.
+    import subprocess
+    import sys
+
+    code = "import sys, src.api; print([m for m in ('mlflow', 'duckdb') if m in sys.modules])"
+    output = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert output.strip() == "[]"

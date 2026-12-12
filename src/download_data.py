@@ -9,14 +9,12 @@ Run from the project root:
 
 import io
 import zipfile
-from pathlib import Path
 
 import pandas as pd
 import requests
 
 URL = "https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip"
-DATA_DIR = Path("data")
-RAW_PATH = DATA_DIR / "raw" / "credit_default.parquet"
+from src.config import RAW_PATH
 
 
 def download_excel(url: str = URL) -> bytes:
