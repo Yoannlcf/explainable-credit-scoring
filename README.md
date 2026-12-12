@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: ✅ V1 complete (V2 planned, see the roadmap)
+> Status: ✅ V1 complete, V2 in progress (see the roadmap)
 
 ## Dataset
 
@@ -89,6 +89,42 @@ Probability of default: 84.2% (average client: 17.9%) -> REFUSE
 
 ![Waterfall chart of one client](docs/shap_waterfall_client.png)
 
+## Fairness audit
+
+The model never sees `sex`, `marriage` or `education`, and `age` is its only demographic feature.
+That does not make it fair by itself: other features can act as proxies. `python -m src.fairness`
+checks the decisions group by group on the test set, at the production threshold (0.18).
+
+| Group | Clients | Observed default rate | Mean predicted PD | Approval rate | Good clients refused |
+|---|---|---|---|---|---|
+| Male | 2,402 | 23.4% | 22.9% | 60.5% | 30.0% |
+| Female | 3,598 | 21.3% | 21.7% | 62.9% | 28.5% |
+| 25 and under | 767 | 25.6% | 27.5% | 50.7% | 39.6% |
+| 26-35 | 2,492 | 19.7% | 20.0% | 66.5% | 25.4% |
+| 36-45 | 1,775 | 22.4% | 21.6% | 63.2% | 28.0% |
+| 46-55 | 788 | 25.1% | 24.3% | 57.0% | 33.1% |
+| 56 and over | 178 | 25.8% | 25.4% | 56.7% | 33.3% |
+
+![Fairness audit](docs/fairness.png)
+
+1. **Sex: no significant gap.** The model is equally well calibrated for men and women (gap ≤ 0.5 point),
+   ranks them equally well (AUC 0.78 for both), and the disparate impact ratio is 0.96,
+   well above the usual 0.8 warning level (the "four-fifths rule").
+2. **Age: young clients are refused more often.** Only 50.7% of clients aged 25 and under are approved,
+   against 66.5% for 26-35 (disparate impact 0.76, below 0.8), and 39.6% of the young clients who would
+   have repaid are refused. Part of it is real (they default more: 25.6% vs 19.7%), but the model also
+   overestimates their risk by 1.9 points.
+3. **The gap does not come from the `age` feature itself.** Its SHAP contribution *lowers* the score of
+   young clients (-0.04 log-odds) and raises it after 45 (+0.07). The gap comes from features that
+   are correlated with age, such as a lower credit limit.
+4. **Removing age makes it worse.** Retrained without `age`, the model loses 0.005 of Gini, and the
+   disparate impact drops from 0.76 to 0.72 (young clients approved: 47.5%). Age helps the model
+   *correct* the proxies. Hiding a sensitive attribute ("fairness through unawareness") is not enough:
+   fairness has to be measured.
+
+What a bank would do next: review the threshold or the credit limit policy for young clients
+with the risk and compliance teams, rather than changing the model silently.
+
 ## REST API (FastAPI)
 
 The LightGBM model is served by a REST API (`src/api.py`). Inputs are validated by Pydantic
@@ -156,6 +192,7 @@ python -m src.train_lgbm      # LightGBM: 5-fold cross-validation, then comparis
 python -m src.evaluate        # calibration (Brier score, reliability curves) and decision thresholds
 python -m src.explain         # SHAP: global importance and effect of each feature
 python -m src.reasons         # SHAP: reason codes for individual clients
+python -m src.fairness        # fairness audit by sex and age group
 ```
 
 ## Experiment tracking (MLflow)
@@ -193,6 +230,6 @@ The same tests run on GitHub Actions at every push (see the badge above).
 
 **V2**
 - [ ] MLflow model registry, API loads the production model
-- [ ] Fairness analysis (sex, age)
+- [x] Fairness audit (sex, age), with a model retrained without age for comparison
 - [ ] Drift monitoring (Population Stability Index)
 - [ ] Online deployment and a small client-facing demo

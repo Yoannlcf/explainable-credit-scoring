@@ -13,6 +13,7 @@ from src import (
     download_data,
     evaluate,
     explain,
+    fairness,
     reasons,
     train_baseline,
     train_lgbm,
@@ -26,6 +27,7 @@ STEPS = [
     ("Evaluate calibration and decision thresholds", evaluate.main),
     ("Explain the model globally (SHAP)", explain.main),
     ("Explain individual clients (reason codes)", reasons.main),
+    ("Audit fairness by sex and age", fairness.main),
 ]
 
 
