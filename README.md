@@ -56,6 +56,7 @@ client, each model's cost-minimising threshold is chosen on 5-fold out-of-fold p
 python -m venv .venv
 # Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
+# macOS only, needed by LightGBM: brew install libomp
 
 python -m src.download_data   # downloads the data into data/raw/
 python -m src.explore         # prints a first overview of the dataset
