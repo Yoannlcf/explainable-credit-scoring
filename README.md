@@ -4,6 +4,8 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
+**▶ Live demo: [explainable-credit-scoring.onrender.com](https://explainable-credit-scoring.onrender.com)** (free server: the first visit can take a minute to wake it up)
+
 > Status: ✅ V1 complete, V2 in progress (see the roadmap)
 
 ## Dataset
@@ -204,7 +206,7 @@ docker compose up --build                # then open http://127.0.0.1:8000/docs
 
 ## Online deployment
 
-The API and its demo page are deployed on [Render](https://render.com) (free plan) straight from this repository:
+The API and its demo page are live at **https://explainable-credit-scoring.onrender.com**, deployed on [Render](https://render.com) (free plan) straight from this repository:
 `render.yaml` describes the service, Render builds the same `Dockerfile`, and every push to `main` redeploys it.
 The production champion (`models/lgbm.joblib` + `models/model_info.json`, 345 KB) is the only model committed to Git,
 so the online image always serves the version promoted in the registry.
@@ -292,4 +294,4 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] MLflow model registry (champion / challenger with quality gates), the API serves the champion
 - [x] Fairness audit (sex, age), with a model retrained without age for comparison
 - [x] Drift monitoring (Population Stability Index) on simulated shifts
-- [ ] Online deployment and a small client-facing demo
+- [x] Online deployment (Render) and a client-facing demo page
