@@ -1,3 +1,4 @@
 # Everything needed to develop and test the project (the app itself only needs requirements.txt)
 -r requirements.txt
 pytest==9.2.0
+httpx==0.29.0

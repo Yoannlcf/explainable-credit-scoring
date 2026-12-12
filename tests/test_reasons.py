@@ -11,7 +11,7 @@ from tests.test_lgbm import make_step_dataset
     [
         ("pay_1", 2, "2 months late in September"),
         ("pay_3", 1, "1 month late in July"),
-        ("pay_6", -2, "paid on time in April"),
+        ("pay_6", -2, "no payment delay in April"),
         ("pay_amt2", 1500, "paid NT$1,500 in August"),
         ("bill_amt1", 32000, "bill of NT$32,000 in September"),
         ("limit_bal", 50000, "credit limit of NT$50,000"),

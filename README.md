@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (V1: explainability per client)
+> Status: 🚧 work in progress (V1: REST API)
 
 ## Dataset
 
@@ -89,6 +89,44 @@ Probability of default: 84.2% (average client: 17.9%) -> REFUSE
 
 ![Waterfall chart of one client](docs/shap_waterfall_client.png)
 
+## REST API (FastAPI)
+
+The LightGBM model is served by a REST API (`src/api.py`). Inputs are validated by Pydantic
+(types and ranges: a wrong request gets a clear `422` error), and every answer comes with its reasons.
+
+```bash
+uvicorn src.api:app --reload   # interactive documentation: http://127.0.0.1:8000/docs
+```
+
+| Endpoint | Method | Returns |
+|---|---|---|
+| `/health` | GET | API status and whether the model is loaded |
+| `/predict` | POST | probability of default, decision (threshold 0.18), top reasons raising and lowering the risk |
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d '{
+  "limit_bal": 50000, "age": 35,
+  "pay_1": 2, "pay_2": 2, "pay_3": 0, "pay_4": 0, "pay_5": 0, "pay_6": 0,
+  "bill_amt1": 46000, "bill_amt2": 45000, "bill_amt3": 44000, "bill_amt4": 30000, "bill_amt5": 29000, "bill_amt6": 28000,
+  "pay_amt1": 0, "pay_amt2": 1500, "pay_amt3": 1500, "pay_amt4": 1000, "pay_amt5": 1000, "pay_amt6": 1000}'
+```
+
+```json
+{
+  "probability_of_default": 0.6575,
+  "decision": "refuse",
+  "threshold": 0.18,
+  "average_client_probability": 0.1786,
+  "risk_up": [
+    {"feature": "pay_1", "value": 2.0, "contribution": 1.678, "text": "2 months late in September"},
+    {"feature": "pay_2", "value": 2.0, "contribution": 0.387, "text": "2 months late in August"},
+    {"feature": "limit_bal", "value": 50000.0, "contribution": 0.156, "text": "credit limit of NT$50,000"},
+    {"feature": "pay_amt1", "value": 0.0, "contribution": 0.122, "text": "paid NT$0 in September"}
+  ],
+  "risk_down": ["..."]
+}
+```
+
 ## Getting started
 
 ```bash
@@ -138,7 +176,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Experiment tracking with MLflow
 - [x] Explainability with SHAP: global importance and feature effects
 - [x] Explainability per client: reason codes
-- [ ] REST API with FastAPI (`/predict` returns probability and reasons)
+- [x] REST API with FastAPI (`/predict` returns probability, decision and reasons)
 - [ ] Docker
 
 **V2**

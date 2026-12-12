@@ -42,7 +42,7 @@ def describe(feature: str, value: float) -> str:
     if feature.startswith("pay_"):
         month = MONTHS[int(feature[-1])]
         if value <= 0:
-            return f"paid on time in {month}"
+            return f"no payment delay in {month}"  # -2, -1 and 0 all mean "not late"
         return f"{value} month{'s' if value > 1 else ''} late in {month}"
     if feature == "limit_bal":
         return f"credit limit of NT${value:,}"
