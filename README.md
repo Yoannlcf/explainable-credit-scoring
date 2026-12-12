@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (V1: experiment tracking)
+> Status: 🚧 work in progress (V1: explainability)
 
 ## Dataset
 
@@ -50,6 +50,21 @@ client, each model's cost-minimising threshold is chosen on 5-fold out-of-fold p
 | Logistic regression | 0.24 | 69.4% | 13.6% | 57.2% | 0.653 |
 | LightGBM | 0.18 | 61.9% | 10.9% | 69.4% | 0.566 |
 
+## Explainability (SHAP)
+
+SHAP splits every prediction into one contribution per feature: base value + contributions = model output.
+Averaged over the 6,000 test clients (`python -m src.explain`):
+
+1. **`pay_1` (September repayment status) dominates**, twice as important as any other feature
+   (mean |SHAP| 0.42 log-odds). Being on time (-2, -1 or 0) lowers the risk by the same amount (about -0.3),
+   one month late adds +0.16, and **two months late adds +1.7**: the model learned a jump, not a straight line.
+2. **The credit limit comes second** (0.21): a high limit lowers the predicted risk, a low limit raises it.
+3. **Payment amounts matter more than bill amounts**: clients who paid more in previous months are safer.
+4. **Demographics barely count**: age, education and marriage are at the bottom of the ranking (about 0.03 each).
+
+![SHAP summary](docs/shap_summary.png)
+![Effect of pay_1](docs/shap_dependence_pay_1.png)
+
 ## Getting started
 
 ```bash
@@ -65,6 +80,7 @@ python -m src.analyze         # default rate by segment (SQL on Parquet with Duc
 python -m src.train_baseline  # logistic regression baseline: AUC, Gini, KS on a held-out test set
 python -m src.train_lgbm      # LightGBM: 5-fold cross-validation, then comparison with the baseline
 python -m src.evaluate        # calibration (Brier score, reliability curves) and decision thresholds
+python -m src.explain         # SHAP: global importance and effect of each feature
 ```
 
 ## Experiment tracking (MLflow)
@@ -95,7 +111,8 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Calibration (reliability curve, Brier score) and business decision threshold
 - [x] Gradient boosting (LightGBM) with cross-validation
 - [x] Experiment tracking with MLflow
-- [ ] Explainability with SHAP: global and per client (reason codes)
+- [x] Explainability with SHAP: global importance and feature effects
+- [ ] Explainability per client: reason codes
 - [ ] REST API with FastAPI (`/predict` returns probability and reasons)
 - [ ] Docker
 
