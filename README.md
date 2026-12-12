@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (V1: explainability)
+> Status: 🚧 work in progress (V1: explainability per client)
 
 ## Dataset
 
@@ -24,19 +24,25 @@ Default rate over the whole dataset: **22.1%** (6,636 of 30,000 clients). Figure
 
 ## Model results (test set, 6,000 clients)
 
+**Features.** 20 features describing the client's credit and repayment behaviour (credit limit,
+6 months of repayment status, bill amounts and payments) plus age. `sex` and `marriage` are protected
+attributes (refusing credit because of gender or family situation is discrimination) and `education`
+judges clients on their group rather than their own behaviour: all three are kept only to audit fairness.
+Removing `marriage` and `education` cost just 0.003 of Gini.
+
 | Model | AUC | Gini | KS | Brier |
 |---|---|---|---|---|
-| Logistic regression (baseline) | 0.709 | 0.418 | 0.370 | 0.147 |
-| **LightGBM** | **0.781** | **0.563** | **0.433** | **0.135** |
+| Logistic regression (baseline) | 0.707 | 0.413 | 0.357 | 0.147 |
+| **LightGBM** | **0.780** | **0.560** | **0.436** | **0.135** |
 
-LightGBM was tuned with 5-fold cross-validation on the training set only (mean validation AUC 0.786 ± 0.007,
-early stopping at about 220 trees); the test set was used once, at the end.
-`pay_1` and `pay_2` alone account for 59% of its total gain.
+LightGBM was tuned with 5-fold cross-validation on the training set only (mean validation AUC 0.786 ± 0.006,
+early stopping at about 190 trees); the test set was used once, at the end.
+`pay_1` and `pay_2` alone account for 58% of its total gain.
 
 **Calibration.** The baseline ranks clients reasonably well but its probabilities are off:
-it overestimates the risk of mid-range clients (predicted ~21%, observed ~12%) and underestimates
+it overestimates the risk of mid-range clients (predicted 18%, observed 10% in the 5th decile) and underestimates
 the riskiest decile (predicted 59%, observed 67%), because it treats `pay_1` as linear while the real risk
-jumps once a client is one month late. LightGBM captures that jump: every decile is within 3.4 points
+jumps once a client is late. LightGBM captures that jump: every decile is within 2.7 points
 of the observed default rate.
 
 ![Calibration of both models](docs/calibration.png)
@@ -47,8 +53,8 @@ client, each model's cost-minimising threshold is chosen on 5-fold out-of-fold p
 
 | Model | Threshold | Approval rate | Default rate of accepted | Defaulters caught | Cost per client |
 |---|---|---|---|---|---|
-| Logistic regression | 0.24 | 69.4% | 13.6% | 57.2% | 0.653 |
-| LightGBM | 0.18 | 61.9% | 10.9% | 69.4% | 0.566 |
+| Logistic regression | 0.23 | 66.1% | 13.5% | 59.6% | 0.654 |
+| LightGBM | 0.18 | 62.0% | 10.9% | 69.6% | 0.563 |
 
 ## Explainability (SHAP)
 
@@ -57,13 +63,31 @@ Averaged over the 6,000 test clients (`python -m src.explain`):
 
 1. **`pay_1` (September repayment status) dominates**, twice as important as any other feature
    (mean |SHAP| 0.42 log-odds). Being on time (-2, -1 or 0) lowers the risk by the same amount (about -0.3),
-   one month late adds +0.16, and **two months late adds +1.7**: the model learned a jump, not a straight line.
-2. **The credit limit comes second** (0.21): a high limit lowers the predicted risk, a low limit raises it.
-3. **Payment amounts matter more than bill amounts**: clients who paid more in previous months are safer.
-4. **Demographics barely count**: age, education and marriage are at the bottom of the ranking (about 0.03 each).
+   one month late adds +0.18, and **two months late adds +1.7**: the model learned a jump, not a straight line.
+2. **The credit limit comes second** (0.20): a high limit lowers the predicted risk, a low limit raises it.
+3. **Payment amounts matter more than most bill amounts**: clients who paid more in previous months are safer.
+4. **Age barely counts** (0.04), and will be audited for fairness in V2.
 
 ![SHAP summary](docs/shap_summary.png)
 ![Effect of pay_1](docs/shap_dependence_pay_1.png)
+
+### Reason codes for each client
+
+For any client, `src/reasons.py` turns the SHAP contributions into the main reasons behind the score,
+in plain language (`python -m src.reasons`). Example, the riskiest client of the test set:
+
+```text
+Probability of default: 84.2% (average client: 17.9%) -> REFUSE
+  Raises the risk:
+    +1.35  3 months late in September
+    +0.33  2 months late in August
+    +0.21  7 months late in April
+    +0.20  7 months late in June
+  Lowers the risk:
+    -0.01  bill of NT$2,400 in April
+```
+
+![Waterfall chart of one client](docs/shap_waterfall_client.png)
 
 ## Getting started
 
@@ -81,6 +105,7 @@ python -m src.train_baseline  # logistic regression baseline: AUC, Gini, KS on a
 python -m src.train_lgbm      # LightGBM: 5-fold cross-validation, then comparison with the baseline
 python -m src.evaluate        # calibration (Brier score, reliability curves) and decision thresholds
 python -m src.explain         # SHAP: global importance and effect of each feature
+python -m src.reasons         # SHAP: reason codes for individual clients
 ```
 
 ## Experiment tracking (MLflow)
@@ -112,7 +137,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Gradient boosting (LightGBM) with cross-validation
 - [x] Experiment tracking with MLflow
 - [x] Explainability with SHAP: global importance and feature effects
-- [ ] Explainability per client: reason codes
+- [x] Explainability per client: reason codes
 - [ ] REST API with FastAPI (`/predict` returns probability and reasons)
 - [ ] Docker
 

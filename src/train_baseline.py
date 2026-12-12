@@ -12,13 +12,12 @@ from pathlib import Path
 import joblib
 import mlflow
 import pandas as pd
-from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import StandardScaler
 
 from src.clean import CLEAN_PATH
-from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, split_train_test
+from src.features import split_train_test
 from src.calibration import brier_score
 from src.metrics import credit_metrics
 from src.tracking import log_model, start_run
@@ -27,24 +26,15 @@ MODEL_PATH = Path("models") / "baseline_logreg.joblib"
 
 
 def build_model() -> Pipeline:
-    """Preprocessing + logistic regression, chained in a single scikit-learn Pipeline.
+    """Scaling + logistic regression, chained in a single scikit-learn Pipeline.
 
-    - StandardScaler puts every numeric column on the same scale (mean 0, std 1),
-      otherwise bill amounts (up to 1,000,000) would crush pay status (-2 to 8).
-    - OneHotEncoder turns education = 2 into education_2 = 1 and the others = 0.
-      drop="first" removes the first category (the reference): its effect is already in
-      the intercept, and keeping it would make the coefficients hard to read.
-    The Pipeline learns the scaling on the training set only, then reuses it on the test set.
+    StandardScaler puts every column on the same scale (mean 0, std 1), otherwise bill amounts
+    (up to 1,000,000) would crush pay status (-2 to 8). The Pipeline learns the scaling on the
+    training set only, then reuses it on the test set.
     """
-    preprocessing = ColumnTransformer(
-        [
-            ("numeric", StandardScaler(), NUMERIC_FEATURES),
-            ("categorical", OneHotEncoder(drop="first", handle_unknown="ignore"), CATEGORICAL_FEATURES),
-        ]
-    )
     return Pipeline(
         [
-            ("preprocessing", preprocessing),
+            ("scaling", StandardScaler()),
             ("model", LogisticRegression(max_iter=1000)),
         ]
     )
@@ -55,7 +45,7 @@ def top_coefficients(model: Pipeline, n: int = 8) -> pd.Series:
 
     Positive = increases the risk, negative = decreases it (for +1 standard deviation).
     """
-    names = model.named_steps["preprocessing"].get_feature_names_out()
+    names = model.named_steps["scaling"].get_feature_names_out()
     coefs = pd.Series(model.named_steps["model"].coef_[0], index=names)
     return coefs.reindex(coefs.abs().sort_values(ascending=False).index).head(n)
 

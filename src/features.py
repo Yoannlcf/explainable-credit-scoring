@@ -5,24 +5,24 @@ from sklearn.model_selection import train_test_split
 
 TARGET = "default"
 
-# Categories coded as numbers, but the numbers have no order (2 is not "more" than 1):
-# they are one-hot encoded before modelling.
-CATEGORICAL_FEATURES = ["education", "marriage"]
-
-NUMERIC_FEATURES = (
+# Every feature describes the client's credit and repayment behaviour, plus age.
+FEATURES = (
     ["limit_bal", "age"]
     + [f"pay_{i}" for i in range(1, 7)]       # repayment status: -2 to 8 (months late)
     + [f"bill_amt{i}" for i in range(1, 7)]   # bill statement amounts
     + [f"pay_amt{i}" for i in range(1, 7)]    # amounts actually paid
 )
 
-FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
-
 # Never given to the model:
 # - "id" is just a row number, it carries no information about the client;
-# - "sex" is a protected attribute (gender discrimination is illegal in credit decisions).
-#   It is kept in the data only to audit the model's fairness later.
-EXCLUDED = ["id", "sex"]
+# - "sex" and "marriage" are protected attributes: refusing credit because of gender or family
+#   situation is discrimination (in France: Code penal, art. 225-1);
+# - "education" judges a client on his group rather than on his own behaviour, and its
+#   "others" category (468 clients) gave large, unstable effects. Removing both costs only
+#   0.003 of Gini on the test set.
+# They stay in the data only to audit the model's fairness later. Age stays in the model
+# for now and will be audited too.
+EXCLUDED = ["id", "sex", "marriage", "education"]
 
 TEST_SIZE = 0.2      # 20% of clients are hidden from training and used only for evaluation
 RANDOM_STATE = 42    # fixed seed: the same split every time, so results are reproducible

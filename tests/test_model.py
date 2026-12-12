@@ -32,7 +32,7 @@ def test_random_scores_give_gini_close_to_0():
 def make_dataset(n: int = 1_000, seed: int = 0) -> pd.DataFrame:
     """Synthetic clients where being late (pay_1 > 0) raises the default risk."""
     rng = np.random.default_rng(seed)
-    df = pd.DataFrame({col: rng.integers(0, 50_000, n) for col in features.NUMERIC_FEATURES})
+    df = pd.DataFrame({col: rng.integers(0, 50_000, n) for col in features.FEATURES})
     df["age"] = rng.integers(21, 70, n)
     df["pay_1"] = rng.choice([-1, 0, 1, 2], n)
     df["education"] = rng.choice([1, 2, 3, 4], n)
@@ -45,6 +45,8 @@ def make_dataset(n: int = 1_000, seed: int = 0) -> pd.DataFrame:
 
 def test_protected_and_useless_columns_are_not_features():
     assert "sex" not in features.FEATURES
+    assert "marriage" not in features.FEATURES
+    assert "education" not in features.FEATURES
     assert "id" not in features.FEATURES
     assert "default" not in features.FEATURES
 
@@ -76,4 +78,4 @@ def test_baseline_learns_the_signal():
 
     assert ((proba >= 0) & (proba <= 1)).all()
     assert metrics.credit_metrics(y_test, proba)["gini"] > 0.4
-    assert train_baseline.top_coefficients(model, n=1).index[0] == "numeric__pay_1"
+    assert train_baseline.top_coefficients(model, n=1).index[0] == "pay_1"

@@ -11,7 +11,7 @@ def make_step_dataset(n: int = 4_000, seed: int = 0) -> pd.DataFrame:
     """Synthetic clients where the risk JUMPS once pay_1 >= 1 (like the real data),
     instead of growing steadily: a pattern that trees capture and a straight line does not."""
     rng = np.random.default_rng(seed)
-    df = pd.DataFrame({col: rng.integers(0, 50_000, n) for col in features.NUMERIC_FEATURES})
+    df = pd.DataFrame({col: rng.integers(0, 50_000, n) for col in features.FEATURES})
     df["age"] = rng.integers(21, 70, n)
     df["pay_1"] = rng.choice([-2, -1, 0, 1, 2, 8], n, p=[0.15, 0.2, 0.45, 0.1, 0.07, 0.03])
     df["education"] = rng.choice([1, 2, 3, 4], n)
