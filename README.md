@@ -6,7 +6,9 @@ Predict whether a credit card client will **default next month**, and explain **
 
 **▶ Live demo: [explainable-credit-scoring.onrender.com](https://explainable-credit-scoring.onrender.com)** (free server: the first visit can take a minute to wake it up)
 
-> Status: ✅ V1 complete, V2 in progress (see the roadmap)
+**📄 Technical documentation** (in French, 23 pages): [docs/documentation_fr.pdf](docs/documentation_fr.pdf)
+
+> Status: ✅ V1 and V2 complete (see the roadmap)
 
 ## Dataset
 
@@ -295,3 +297,4 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Fairness audit (sex, age), with a model retrained without age for comparison
 - [x] Drift monitoring (Population Stability Index) on simulated shifts
 - [x] Online deployment (Render) and a client-facing demo page
+- [x] Technical documentation in French (LaTeX, 23 pages)
