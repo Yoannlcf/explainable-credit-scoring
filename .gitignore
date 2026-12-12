@@ -10,3 +10,6 @@ data/
 # OS / editors
 .DS_Store
 .vscode/
+
+# Trained models (re-created by src/train_baseline.py)
+models/

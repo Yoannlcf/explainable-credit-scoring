@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (V1: baseline model)
+> Status: 🚧 work in progress (V1: calibration and decision threshold)
 
 ## Dataset
 
@@ -24,9 +24,21 @@ Default rate over the whole dataset: **22.1%** (6,636 of 30,000 clients). Figure
 
 ## Model results (test set, 6,000 clients)
 
-| Model | AUC | Gini | KS |
-|---|---|---|---|
-| Logistic regression (baseline) | 0.709 | 0.418 | 0.370 |
+| Model | AUC | Gini | KS | Brier |
+|---|---|---|---|---|
+| Logistic regression (baseline) | 0.709 | 0.418 | 0.370 | 0.147 |
+
+**Calibration.** The baseline ranks clients reasonably well but its probabilities are off:
+it overestimates the risk of mid-range clients (predicted ~21%, observed ~12%) and underestimates
+the riskiest decile (predicted 59%, observed 67%). The cause is the linear effect of `pay_1`,
+while the real risk jumps only once a client is at least one month late.
+
+![Calibration of the baseline](docs/calibration_baseline.png)
+
+**Decision threshold.** Assuming that lending to a defaulter costs 5 times more than refusing a good
+client, the cost-minimising threshold (chosen with 5-fold out-of-fold predictions on the training set,
+never on the test set) is **0.24**, not 0.5. On the test set it catches **57%** of defaulters instead of 24%,
+for an approval rate of 69%, and lowers the cost per client from 0.86 to 0.65.
 
 ## Getting started
 
@@ -40,6 +52,7 @@ python -m src.explore         # prints a first overview of the dataset
 python -m src.clean           # quality checks + cleaned data in data/processed/
 python -m src.analyze         # default rate by segment (SQL on Parquet with DuckDB)
 python -m src.train_baseline  # logistic regression baseline: AUC, Gini, KS on a held-out test set
+python -m src.evaluate_baseline  # calibration (Brier score, reliability curve) and decision threshold
 ```
 
 ## Automated tests
@@ -57,7 +70,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Data download, first exploration, tests and CI from day one
 - [x] Cleaning, 10 data quality checks and exploratory analysis
 - [x] Baseline model: logistic regression (ROC-AUC, Gini, KS)
-- [ ] Calibration (reliability curve, Brier score) and business decision threshold
+- [x] Calibration (reliability curve, Brier score) and business decision threshold
 - [ ] Gradient boosting (LightGBM) with cross-validation
 - [ ] Experiment tracking with MLflow
 - [ ] Explainability with SHAP: global and per client (reason codes)
