@@ -125,6 +125,34 @@ checks the decisions group by group on the test set, at the production threshold
 What a bank would do next: review the threshold or the credit limit policy for young clients
 with the risk and compliance teams, rather than changing the model silently.
 
+## Drift monitoring (PSI)
+
+Defaults are only known months after a loan is granted, so a bank cannot wait for them to spot a model going wrong:
+it watches the **inputs** every month. The Population Stability Index compares the distribution of each variable
+(and of the score itself) with the training set, bin by bin. Usual reading: below 0.10 stable,
+0.10 to 0.25 moderate shift (investigate), above 0.25 major shift (review the model).
+
+The dataset has no dates, so `python -m src.drift` compares the training set with the test set, and with test clients
+**resampled** to imitate two realistic shifts. Their real outcomes are known, so we can also see what each shift does.
+
+| Population | Score PSI | Variables shifted (PSI ≥ 0.10) | Default rate | Mean predicted PD | Approval rate | AUC |
+|---|---|---|---|---|---|---|
+| Test set (no drift) | 0.002 | 0 | 22.1% | 22.2% | 62.0% | 0.780 |
+| Recession (late payers × 3) | 0.173 | 3: `pay_1` 0.24, `pay_2` 0.14, score | 31.2% | 31.1% | 44.9% | 0.798 |
+| Young clients campaign (≤ 30 years, limit ≤ 100k, × 4) | 0.058 | 2: `age` 0.26, `limit_bal` 0.19 | 25.0% | 24.6% | 56.7% | 0.784 |
+
+![PSI by scenario](docs/drift.png)
+
+1. **No false alarm.** Between the training and test sets every PSI is below 0.005: the monitoring stays quiet
+   when nothing changes.
+2. **Each shift is caught on the right variables.** The recession moves the payment history and the score;
+   the campaign moves age (major shift) and the credit limit, while the score barely moves.
+3. **Drift in the inputs is not always a broken model.** Here the shifts only change *who* applies, not how
+   each type of client behaves, so the model stays calibrated (predicted 31.1% vs observed 31.2% in the recession).
+   But the business impact is real: the approval rate falls from 62% to 45%, which the risk team has to know about.
+   A change in *behaviour* (same client, more defaults) would not show in the PSI: it needs the real outcomes,
+   which is why banks also back-test their models once defaults are known.
+
 ## REST API (FastAPI)
 
 The LightGBM model is served by a REST API (`src/api.py`). Inputs are validated by Pydantic
@@ -193,6 +221,7 @@ python -m src.evaluate        # calibration (Brier score, reliability curves) an
 python -m src.explain         # SHAP: global importance and effect of each feature
 python -m src.reasons         # SHAP: reason codes for individual clients
 python -m src.fairness        # fairness audit by sex and age group
+python -m src.drift           # drift monitoring: Population Stability Index on simulated shifts
 ```
 
 ## Experiment tracking (MLflow)
@@ -231,5 +260,5 @@ The same tests run on GitHub Actions at every push (see the badge above).
 **V2**
 - [ ] MLflow model registry, API loads the production model
 - [x] Fairness audit (sex, age), with a model retrained without age for comparison
-- [ ] Drift monitoring (Population Stability Index)
+- [x] Drift monitoring (Population Stability Index) on simulated shifts
 - [ ] Online deployment and a small client-facing demo

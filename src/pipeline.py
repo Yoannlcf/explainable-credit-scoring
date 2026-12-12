@@ -11,6 +11,7 @@ import time
 from src import (
     clean,
     download_data,
+    drift,
     evaluate,
     explain,
     fairness,
@@ -28,6 +29,7 @@ STEPS = [
     ("Explain the model globally (SHAP)", explain.main),
     ("Explain individual clients (reason codes)", reasons.main),
     ("Audit fairness by sex and age", fairness.main),
+    ("Monitor drift (Population Stability Index)", drift.main),
 ]
 
 
