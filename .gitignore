@@ -11,8 +11,11 @@ data/
 .DS_Store
 .vscode/
 
-# Trained models (re-created by src/train_baseline.py)
-models/
+# Trained models (re-created by the pipeline), EXCEPT the production champion:
+# the online deployment builds the Docker image from GitHub, so it needs this file in the repo.
+models/*
+!models/lgbm.joblib
+!models/model_info.json
 
 # MLflow runs (local tracking database and saved models)
 mlflow.db

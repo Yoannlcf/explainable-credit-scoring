@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explainable credit scoring: live demo</title>
+<meta name="description" content="Score a credit card client with a LightGBM model and see the reasons behind the decision (SHAP).">
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --line: #223040; --text: #e6edf3; --muted: #93a4b5;
+    --accent: #22d3ee; --good: #34d399; --bad: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  h1 { font-size: 1.7rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 .75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  p.lead { color: var(--muted); margin: 0 0 1.5rem; max-width: 70ch; }
+  a { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.25rem; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; }
+  .presets { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--text); padding: .45rem .8rem; }
+  button:hover, button:focus-visible { border-color: var(--accent); outline: none; }
+  button.primary { background: var(--accent); color: #062026; border-color: var(--accent); font-weight: 600; width: 100%; padding: .7rem; margin-top: 1rem; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .2rem; }
+  input, select { width: 100%; font: inherit; font-family: var(--mono); font-size: .9rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .5rem; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: .3rem .3rem; font-size: .8rem; }
+  td { padding: .2rem .3rem; }
+  td:first-child { color: var(--muted); white-space: nowrap; }
+  .score { font-family: var(--mono); font-size: 3rem; font-weight: 700; line-height: 1; }
+  .decision { display: inline-block; margin-left: .75rem; padding: .2rem .6rem; border-radius: 999px; font-weight: 700; font-size: .9rem; vertical-align: middle; }
+  .accept { background: rgba(52,211,153,.15); color: var(--good); }
+  .refuse { background: rgba(248,113,113,.15); color: var(--bad); }
+  .bar { position: relative; height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; margin: 1rem 0 .3rem; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); width: 0; transition: width .3s; }
+  .bar-mark { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); }
+  .small { font-size: .85rem; color: var(--muted); }
+  ul.reasons { list-style: none; padding: 0; margin: .25rem 0 1rem; }
+  ul.reasons li { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+  .num { font-family: var(--mono); white-space: nowrap; }
+  .up { color: var(--bad); } .down { color: var(--good); }
+  .error { color: var(--bad); }
+  footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Explainable credit scoring</h1>
+  <p class="lead">
+    Score a credit card client with the LightGBM model (trained on 30,000 real clients, AUC 0.78) and see
+    <strong>why</strong> it accepts or refuses. Start from a real client of the test set, change any value, then score again.
+  </p>
+
+  <div class="grid">
+    <form id="client" class="panel" novalidate>
+      <h2>Client</h2>
+      <div class="presets" role="group" aria-label="Load a real client">
+        <button type="button" data-preset="risky">Riskiest client</button>
+        <button type="button" data-preset="safe">Safest client</button>
+        <button type="button" data-preset="borderline">Borderline client</button>
+      </div>
+      <div class="two">
+        <div><label for="limit_bal">Credit limit (NT$)</label><input id="limit_bal" name="limit_bal" type="number" min="1" step="1000" required></div>
+        <div><label for="age">Age</label><input id="age" name="age" type="number" min="18" max="100" required></div>
+      </div>
+      <table>
+        <caption class="small" style="text-align:left;margin-bottom:.4rem">Last 6 months (2005)</caption>
+        <thead><tr><th scope="col">Month</th><th scope="col">Repayment status</th><th scope="col">Bill (NT$)</th><th scope="col">Paid (NT$)</th></tr></thead>
+        <tbody id="months"></tbody>
+      </table>
+      <button class="primary" type="submit">Score this client</button>
+    </form>
+
+    <section class="panel" aria-live="polite" aria-labelledby="result-title">
+      <h2 id="result-title">Decision</h2>
+      <div id="result"><p class="small">Pick a client, then press “Score this client”.</p></div>
+    </section>
+  </div>
+
+  <footer>
+    <span id="model">Model: loading…</span> ·
+    <a href="docs">API documentation</a> ·
+    <a href="https://github.com/Yoannlcf/explainable-credit-scoring">Source code</a>
+    <br>The first request can take up to a minute: the free server sleeps when nobody uses it.
+  </footer>
+</main>
+
+<script>
+const MONTHS = ["September", "August", "July", "June", "May", "April"];
+const STATUS = [
+  [-2, "no credit used"], [-1, "paid in full"], [0, "revolving credit"],
+  [1, "1 month late"], [2, "2 months late"], [3, "3 months late"], [4, "4 months late"],
+  [5, "5 months late"], [6, "6 months late"], [7, "7 months late"], [8, "8 months late"], [9, "9+ months late"],
+];
+// Real clients of the test set (ids 20722, 261 and 19332).
+const PRESETS = {
+  risky: {limit_bal: 20000, age: 37, pay: [3, 2, 2, 7, 7, 7], bill: [2400, 2400, 2400, 2400, 2400, 2400], paid: [0, 0, 0, 0, 0, 0]},
+  safe: {limit_bal: 510000, age: 29, pay: [0, 0, 0, 0, 0, 0], bill: [78331, 99414, 107686, 103776, 87265, 36739], paid: [40010, 20094, 5000, 5001, 25365, 65000]},
+  borderline: {limit_bal: 20000, age: 35, pay: [0, 0, 0, -1, -1, -1], bill: [17008, 17922, 18421, 7032, 0, 1000], paid: [1501, 1000, 7200, 0, 1000, 2017]},
+};
+
+const form = document.getElementById("client");
+const result = document.getElementById("result");
+
+// One row per month: status, bill, payment.
+document.getElementById("months").innerHTML = MONTHS.map((month, i) => {
+  const n = i + 1;
+  const options = STATUS.map(([v, text]) => `<option value="${v}">${text}</option>`).join("");
+  return `<tr><td>${month}</td>
+    <td><select name="pay_${n}" aria-label="Repayment status in ${month}">${options}</select></td>
+    <td><input name="bill_amt${n}" type="number" step="1" aria-label="Bill in ${month}"></td>
+    <td><input name="pay_amt${n}" type="number" min="0" step="1" aria-label="Paid in ${month}"></td></tr>`;
+}).join("");
+
+const field = name => form.elements.namedItem(name);
+
+function load(preset) {
+  const p = PRESETS[preset];
+  field("limit_bal").value = p.limit_bal;
+  field("age").value = p.age;
+  for (let i = 0; i < 6; i++) {
+    field(`pay_${i + 1}`).value = p.pay[i];
+    field(`bill_amt${i + 1}`).value = p.bill[i];
+    field(`pay_amt${i + 1}`).value = p.paid[i];
+  }
+}
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => { load(b.dataset.preset); form.requestSubmit(); }));
+load("borderline");
+
+const pct = x => (100 * x).toFixed(1) + "%";
+const escape = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const reasons = (list, cls) => list.length
+  ? `<ul class="reasons">${list.map(r => `<li><span>${escape(r.text)}</span><span class="num ${cls}">${r.contribution > 0 ? "+" : ""}${r.contribution.toFixed(2)}</span></li>`).join("")}</ul>`
+  : `<p class="small">None.</p>`;
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]));
+  result.innerHTML = `<p class="small">Scoring…</p>`;
+  try {
+    const response = await fetch("predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await response.json();
+    if (!response.ok) {
+      const errors = (data.detail || []).map(e => `${escape(e.loc.at(-1))}: ${escape(e.msg)}`).join("<br>");
+      result.innerHTML = `<p class="error">Invalid input:<br>${errors}</p>`;
+      return;
+    }
+    const p = data.probability_of_default;
+    result.innerHTML = `
+      <div><span class="score">${pct(p)}</span><span class="decision ${data.decision}">${data.decision.toUpperCase()}</span></div>
+      <p class="small">probability of default next month (average client: ${pct(data.average_client_probability)})</p>
+      <div class="bar" role="img" aria-label="Probability ${pct(p)}, threshold ${pct(data.threshold)}">
+        <div class="bar-fill" style="width:${Math.min(100, 100 * p)}%"></div>
+        <div class="bar-mark" style="left:${100 * data.threshold}%"></div>
+      </div>
+      <p class="small">Refused at or above ${pct(data.threshold)}: the threshold that minimises the cost of errors
+        (lending to a defaulter costs 5 times more than refusing a good client).</p>
+      <h2 style="margin-top:1.25rem">Raises the risk</h2>${reasons(data.risk_up, "up")}
+      <h2>Lowers the risk</h2>${reasons(data.risk_down, "down")}
+      <p class="small">Numbers are SHAP contributions in log-odds: they add up exactly to the model's score.</p>`;
+  } catch (error) {
+    result.innerHTML = `<p class="error">The API did not answer (${escape(error.message)}). Try again in a minute.</p>`;
+  }
+});
+
+fetch("health").then(r => r.json()).then(h => {
+  document.getElementById("model").textContent = `Model: ${h.model_name ?? "unregistered"} v${h.model_version ?? "?"}`;
+}).catch(() => {});
+</script>
+</body>
+</html>

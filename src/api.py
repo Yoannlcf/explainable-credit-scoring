@@ -2,7 +2,8 @@
 
 Run from the project root (after src.train_lgbm):
     uvicorn src.api:app --reload
-then open http://127.0.0.1:8000/docs to try it in the browser (interactive documentation).
+then open http://127.0.0.1:8000 for the demo page, or http://127.0.0.1:8000/docs for the
+interactive documentation.
 """
 
 import json
@@ -15,6 +16,7 @@ import joblib
 import pandas as pd
 import shap
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from src.features import FEATURES
@@ -117,6 +119,15 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+DEMO_PAGE = Path(__file__).parent / "static" / "demo.html"
+
+
+@app.get("/", include_in_schema=False)
+def demo() -> FileResponse:
+    """A small web page to try the model in the browser: it calls /predict and shows the reasons."""
+    return FileResponse(DEMO_PAGE)
 
 
 @app.get("/health", response_model=Health)

@@ -47,6 +47,14 @@ def test_health(client):
     }
 
 
+def test_demo_page_is_served(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Explainable credit scoring" in response.text
+
+
 def test_late_client_is_refused_with_reasons(client):
     response = client.post("/predict", json=LATE_CLIENT)
 

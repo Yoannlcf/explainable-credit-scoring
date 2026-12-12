@@ -15,7 +15,6 @@ Run from the project root (after src.train_lgbm):
 """
 
 import json
-from datetime import datetime, timezone
 
 import joblib
 import mlflow
@@ -106,7 +105,6 @@ def export_champion(client: MlflowClient) -> dict:
         "run_id": champion.run_id,
         "test_auc": metrics.get("test_auc"),
         "test_gini": metrics.get("test_gini"),
-        "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     MODEL_INFO_PATH.write_text(json.dumps(info, indent=2))
     return info

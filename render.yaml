@@ -1,0 +1,14 @@
+# Render Blueprint: deploys the scoring API (and its demo page) from this repository.
+# On render.com: New > Blueprint > pick this repository. Free plan: no credit card,
+# the service sleeps after 15 minutes without visitors and wakes up in about a minute.
+services:
+  - type: web
+    name: explainable-credit-scoring
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true       # every push to main redeploys the API
+    envVars:
+      - key: PORT          # tell Render which port the container listens on (see Dockerfile)
+        value: "8000"

@@ -1,0 +1,8 @@
+{
+  "name": "credit-default-lgbm",
+  "version": 1,
+  "alias": "champion",
+  "run_id": "712915bafe69431eab4b73d3570987d1",
+  "test_auc": 0.7799,
+  "test_gini": 0.5598
+}

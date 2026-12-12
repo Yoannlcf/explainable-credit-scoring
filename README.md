@@ -202,6 +202,19 @@ python -m src.pipeline --skip-download   # the image copies the trained model: t
 docker compose up --build                # then open http://127.0.0.1:8000/docs
 ```
 
+## Online deployment
+
+The API and its demo page are deployed on [Render](https://render.com) (free plan) straight from this repository:
+`render.yaml` describes the service, Render builds the same `Dockerfile`, and every push to `main` redeploys it.
+The production champion (`models/lgbm.joblib` + `models/model_info.json`, 345 KB) is the only model committed to Git,
+so the online image always serves the version promoted in the registry.
+
+- `/`: demo page. Load a real client of the test set, change any value, and see the probability, the decision and its reasons.
+- `/docs`: interactive API documentation.
+- `/health`: status and model version.
+
+The free plan sleeps after 15 minutes without visitors: the first request then takes about a minute.
+
 ## Getting started
 
 ```bash
