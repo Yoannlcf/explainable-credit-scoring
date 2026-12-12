@@ -1,4 +1,4 @@
-# Image of the scoring API. Build it AFTER training: it copies models/lgbm.joblib.
+# Image of the scoring API. Build it AFTER the pipeline: it copies the champion model (models/lgbm.joblib + model_info.json).
 #   python -m src.pipeline
 #   docker compose up --build
 FROM python:3.14-slim
@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir -r requirements-api.txt
 
 # Then the code and the trained model.
 COPY src/ src/
-COPY models/lgbm.joblib models/lgbm.joblib
+COPY models/lgbm.joblib models/model_info.json models/
 
 # Do not run as root: if the API were ever compromised, the attacker would have fewer rights.
 # chmod: COPY keeps the files' permissions from your computer; make sure every user can read them.

@@ -16,6 +16,7 @@ from src import (
     explain,
     fairness,
     reasons,
+    registry,
     train_baseline,
     train_lgbm,
 )
@@ -25,6 +26,7 @@ STEPS = [
     ("Clean the data and run quality checks", clean.main),
     ("Train the baseline (logistic regression)", train_baseline.main),
     ("Train LightGBM", train_lgbm.main),
+    ("Register the model, promote it if it beats the champion", registry.main),
     ("Evaluate calibration and decision thresholds", evaluate.main),
     ("Explain the model globally (SHAP)", explain.main),
     ("Explain individual clients (reason codes)", reasons.main),

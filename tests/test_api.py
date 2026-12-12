@@ -1,6 +1,7 @@
 """Tests for the REST API, with a small model trained on synthetic data (no real data needed)."""
 
 import importlib
+import json
 
 import joblib
 import pytest
@@ -26,6 +27,8 @@ def client(tmp_path_factory):
     model = train_lgbm.build_model(n_estimators=100).fit(X_train, y_train)
     model_file = tmp_path_factory.mktemp("models") / "model.joblib"
     joblib.dump(model, model_file)
+    # the info file that src.registry writes next to the model
+    (model_file.parent / "model_info.json").write_text(json.dumps({"name": "test-model", "version": 7}))
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("MODEL_PATH", str(model_file))
@@ -39,7 +42,9 @@ def test_health(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "model_loaded": True}
+    assert response.json() == {
+        "status": "ok", "model_loaded": True, "model_name": "test-model", "model_version": 7,
+    }
 
 
 def test_late_client_is_refused_with_reasons(client):
@@ -49,6 +54,7 @@ def test_late_client_is_refused_with_reasons(client):
     body = response.json()
     assert 0 <= body["probability_of_default"] <= 1
     assert body["decision"] == "refuse"
+    assert body["model_version"] == 7  # every answer says which model produced it
     assert body["risk_up"][0]["text"] == "2 months late in September"
 
 

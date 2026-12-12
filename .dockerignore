@@ -15,3 +15,4 @@ mlflow.db
 # models/: only the LightGBM model goes into the image
 models/*
 !models/lgbm.joblib
+!models/model_info.json

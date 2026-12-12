@@ -5,6 +5,7 @@ Run from the project root (after src.train_lgbm):
 then open http://127.0.0.1:8000/docs to try it in the browser (interactive documentation).
 """
 
+import json
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,6 +23,8 @@ from src.reasons import THRESHOLD, explain_client
 
 # The tests point this variable to a small model trained on the fly.
 MODEL_FILE = Path(os.environ.get("MODEL_PATH", LGBM_MODEL_PATH))
+# Written by src.registry next to the model: which registry version is being served.
+MODEL_INFO_FILE = MODEL_FILE.with_name("model_info.json")
 
 # Repayment status: -2 = no consumption, -1 = paid in full, 0 = revolving credit, 1..9 = months late.
 PayStatus = Field(ge=-2, le=9)
@@ -76,12 +79,20 @@ class Reason(BaseModel):
 
 
 class Prediction(BaseModel):
+    model_version: int | None = Field(description="Version of the model in the MLflow registry")
     probability_of_default: float
     decision: Literal["accept", "refuse"]
     threshold: float
     average_client_probability: float
     risk_up: list[Reason]
     risk_down: list[Reason]
+
+
+class Health(BaseModel):
+    status: str
+    model_loaded: bool
+    model_name: str | None = Field(description="Registered model served by the API")
+    model_version: int | None = Field(description="Its version in the MLflow registry (None if never registered)")
 
 
 # Loading the model and building the SHAP explainer takes time: do it ONCE, when the API starts,
@@ -94,6 +105,8 @@ async def lifespan(app: FastAPI):
     model = joblib.load(MODEL_FILE)
     resources["model"] = model
     resources["explainer"] = shap.TreeExplainer(model)
+    # A model trained but never registered has no info file: version unknown (None).
+    resources["info"] = json.loads(MODEL_INFO_FILE.read_text()) if MODEL_INFO_FILE.exists() else {}
     yield
     resources.clear()
 
@@ -106,14 +119,20 @@ app = FastAPI(
 )
 
 
-@app.get("/health")
+@app.get("/health", response_model=Health)
 def health() -> dict:
-    """Used by monitoring tools (and Docker later) to check that the API is up."""
-    return {"status": "ok", "model_loaded": "model" in resources}
+    """Used by monitoring tools and by Docker's health check: is the API up, and which model does it serve?"""
+    info = resources.get("info", {})
+    return {
+        "status": "ok",
+        "model_loaded": "model" in resources,
+        "model_name": info.get("name"),
+        "model_version": info.get("version"),
+    }
 
 
 @app.post("/predict", response_model=Prediction)
 def predict(client: Client) -> Prediction:
     row = pd.DataFrame([client.model_dump()])[FEATURES]  # same column order as in training
     result = explain_client(resources["model"], row, explainer=resources["explainer"])
-    return Prediction(threshold=THRESHOLD, **result)
+    return Prediction(model_version=resources["info"].get("version"), threshold=THRESHOLD, **result)

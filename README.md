@@ -164,8 +164,8 @@ uvicorn src.api:app --reload   # interactive documentation: http://127.0.0.1:800
 
 | Endpoint | Method | Returns |
 |---|---|---|
-| `/health` | GET | API status and whether the model is loaded |
-| `/predict` | POST | probability of default, decision (threshold 0.18), top reasons raising and lowering the risk |
+| `/health` | GET | API status, whether the model is loaded, and its name and version in the registry |
+| `/predict` | POST | model version, probability of default, decision (threshold 0.18), top reasons raising and lowering the risk |
 
 ```bash
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d '{
@@ -177,6 +177,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 
 ```json
 {
+  "model_version": 1,
   "probability_of_default": 0.6575,
   "decision": "refuse",
   "threshold": 0.18,
@@ -217,6 +218,7 @@ python -m src.clean           # quality checks + cleaned data in data/processed/
 python -m src.analyze         # default rate by segment (SQL on Parquet with DuckDB)
 python -m src.train_baseline  # logistic regression baseline: AUC, Gini, KS on a held-out test set
 python -m src.train_lgbm      # LightGBM: 5-fold cross-validation, then comparison with the baseline
+python -m src.registry        # registers the model, promotes it to "champion" if it beats the current one
 python -m src.evaluate        # calibration (Brier score, reliability curves) and decision thresholds
 python -m src.explain         # SHAP: global importance and effect of each feature
 python -m src.reasons         # SHAP: reason codes for individual clients
@@ -233,6 +235,22 @@ calibration figure and the trained model with its input signature.
 ```bash
 mlflow ui --backend-store-uri sqlite:///mlflow.db   # then open http://127.0.0.1:5000
 ```
+
+### Model registry: champion / challenger
+
+`python -m src.registry` adds the latest LightGBM run as a new version of the registered model
+`credit-default-lgbm`. The alias **`champion`** marks the version in production. A new version (the challenger)
+takes the alias only if:
+
+1. it passes the quality gates on the test set: AUC ≥ 0.75 and Brier score ≤ 0.15;
+2. its Gini is strictly higher than the champion's.
+
+Otherwise the champion stays in place, so retraining can never silently degrade production. Each decision is
+written on the version itself (tags `promotion` and `promotion_reason`, visible in the *Models* tab of the MLflow UI).
+
+The API does not import MLflow, which keeps its Docker image small: the champion is exported to
+`models/lgbm.joblib` with `models/model_info.json` (name, version, run, metrics), and every API answer
+says which `model_version` produced it.
 
 ## Automated tests
 
@@ -258,7 +276,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Docker image of the API, one-command pipeline
 
 **V2**
-- [ ] MLflow model registry, API loads the production model
+- [x] MLflow model registry (champion / challenger with quality gates), the API serves the champion
 - [x] Fairness audit (sex, age), with a model retrained without age for comparison
 - [x] Drift monitoring (Population Stability Index) on simulated shifts
 - [ ] Online deployment and a small client-facing demo
