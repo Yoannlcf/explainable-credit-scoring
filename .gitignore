@@ -13,3 +13,8 @@ data/
 
 # Trained models (re-created by src/train_baseline.py)
 models/
+
+# MLflow runs (local tracking database and saved models)
+mlflow.db
+mlruns/
+mlartifacts/

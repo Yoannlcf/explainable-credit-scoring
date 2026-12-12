@@ -10,6 +10,7 @@ from pathlib import Path
 
 import joblib
 import matplotlib
+import mlflow
 
 matplotlib.use("Agg")  # draw into a file, no window needed (works in CI and Docker too)
 import matplotlib.pyplot as plt
@@ -20,6 +21,7 @@ from sklearn.model_selection import cross_val_predict
 from src.calibration import brier_score, calibration_table
 from src.clean import CLEAN_PATH
 from src.features import split_train_test
+from src.tracking import start_run
 from src.threshold import COST_FALSE_NEGATIVE, best_threshold, decision_summary
 from src.train_baseline import MODEL_PATH as BASELINE_PATH
 from src.train_lgbm import MODEL_PATH as LGBM_PATH
@@ -69,9 +71,16 @@ def main() -> None:
     plot_calibration(tables, FIGURE_PATH)
     print(f"Reliability curves saved to {FIGURE_PATH}\n")
 
+    decisions = pd.DataFrame(decisions)
     print(f"Decisions on the test set at each model's best threshold "
           f"(missed defaulter = {COST_FALSE_NEGATIVE:g}x a refused good client):")
-    print(pd.DataFrame(decisions).to_string(index=False))
+    print(decisions.to_string(index=False))
+
+    # Keep the comparison in MLflow too: the figure and the decision table as files.
+    with start_run("evaluation"):
+        mlflow.log_param("cost_false_negative", COST_FALSE_NEGATIVE)
+        mlflow.log_artifact(str(FIGURE_PATH))
+        mlflow.log_table(decisions, "decisions.json")
 
 
 if __name__ == "__main__":

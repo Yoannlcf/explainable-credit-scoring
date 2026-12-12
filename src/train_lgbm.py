@@ -12,6 +12,7 @@ Run from the project root (after src.train_baseline):
 from pathlib import Path
 
 import joblib
+import mlflow
 import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier, early_stopping
@@ -22,6 +23,7 @@ from src.calibration import brier_score
 from src.clean import CLEAN_PATH
 from src.features import RANDOM_STATE, split_train_test
 from src.metrics import credit_metrics
+from src.tracking import log_model, start_run
 from src.train_baseline import MODEL_PATH as BASELINE_PATH
 
 MODEL_PATH = Path("models") / "lgbm.joblib"
@@ -39,6 +41,9 @@ PARAMS = {
     "verbose": -1,
 }
 MAX_TREES = 2000
+
+# LightGBM classes that MLflow may load back from a saved model (see src/tracking.py).
+TRUSTED_TYPES = ["collections.OrderedDict", "lightgbm.basic.Booster", "lightgbm.sklearn.LGBMClassifier"]
 
 
 def build_model(n_estimators: int = MAX_TREES) -> LGBMClassifier:
@@ -76,32 +81,44 @@ def main() -> None:
     df = pd.read_parquet(CLEAN_PATH)
     X_train, X_test, y_train, y_test = split_train_test(df)
 
-    print("5-fold cross-validation on the training set:")
-    cv = cross_validate(X_train, y_train)
-    print(cv.to_string(index=False))
-    n_trees = int(np.mean(cv["best_n_trees"]))
-    print(f"Mean validation AUC: {cv['val_auc'].mean():.4f} (+/- {cv['val_auc'].std():.4f})")
-    print(f"Number of trees kept: {n_trees}\n")
+    with start_run("lightgbm"):
+        mlflow.log_params({"model_type": "lightgbm", "n_features": X_train.shape[1], **PARAMS})
 
-    # Final model: all the training clients, with the number of trees found above.
-    model = build_model(n_estimators=n_trees).fit(X_train, y_train)
-    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, MODEL_PATH)
+        print("5-fold cross-validation on the training set:")
+        cv = cross_validate(X_train, y_train)
+        print(cv.to_string(index=False))
+        n_trees = int(np.mean(cv["best_n_trees"]))
+        print(f"Mean validation AUC: {cv['val_auc'].mean():.4f} (+/- {cv['val_auc'].std():.4f})")
+        print(f"Number of trees kept: {n_trees}\n")
+        for row in cv.itertuples():
+            mlflow.log_metric("cv_fold_auc", row.val_auc, step=row.fold)  # one point per fold
+        mlflow.log_metrics({"cv_auc_mean": cv["val_auc"].mean(), "cv_auc_std": cv["val_auc"].std()})
+        mlflow.log_param("n_estimators", n_trees)
 
-    # First look at the test set, once, at the very end.
-    baseline = joblib.load(BASELINE_PATH)
-    rows = []
-    for name, m in [("logistic regression", baseline), ("LightGBM", model)]:
-        proba = m.predict_proba(X_test)[:, 1]
-        rows.append({"model": name, **credit_metrics(y_test, proba), "brier": brier_score(y_test, proba)})
-    print("Test set (6,000 clients never seen during training):")
-    print(pd.DataFrame(rows).to_string(index=False))
+        # Final model: all the training clients, with the number of trees found above.
+        model = build_model(n_estimators=n_trees).fit(X_train, y_train)
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(model, MODEL_PATH)
+        log_model(model, X_train, trusted_types=TRUSTED_TYPES)
 
-    importance = pd.Series(model.booster_.feature_importance("gain"), index=X_train.columns)
-    print("\nMost useful features (share of total gain):")
-    print((importance / importance.sum()).sort_values(ascending=False).head(8).round(3).to_string())
+        # First look at the test set, once, at the very end.
+        baseline = joblib.load(BASELINE_PATH)
+        rows = []
+        for name, m in [("logistic regression", baseline), ("LightGBM", model)]:
+            proba = m.predict_proba(X_test)[:, 1]
+            rows.append({"model": name, **credit_metrics(y_test, proba), "brier": brier_score(y_test, proba)})
+        print("Test set (6,000 clients never seen during training):")
+        print(pd.DataFrame(rows).to_string(index=False))
+        lgbm_results = rows[-1]
+        mlflow.log_metrics({f"test_{key}": lgbm_results[key] for key in ("auc", "gini", "ks", "brier")})
 
-    print(f"\nModel saved to {MODEL_PATH}")
+        importance = pd.Series(model.booster_.feature_importance("gain"), index=X_train.columns)
+        importance = (importance / importance.sum()).sort_values(ascending=False)
+        print("\nMost useful features (share of total gain):")
+        print(importance.head(8).round(3).to_string())
+        mlflow.log_dict(importance.round(4).to_dict(), "feature_importance.json")  # a file in the run
+
+        print(f"\nModel saved to {MODEL_PATH} and logged to MLflow")
 
 
 if __name__ == "__main__":

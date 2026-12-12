@@ -4,7 +4,7 @@
 
 Predict whether a credit card client will **default next month**, and explain **why** for every decision.
 
-> Status: 🚧 work in progress (V1: gradient boosting)
+> Status: 🚧 work in progress (V1: experiment tracking)
 
 ## Dataset
 
@@ -66,6 +66,16 @@ python -m src.train_lgbm      # LightGBM: 5-fold cross-validation, then comparis
 python -m src.evaluate        # calibration (Brier score, reliability curves) and decision thresholds
 ```
 
+## Experiment tracking (MLflow)
+
+Every training run is recorded in MLflow (local SQLite database `mlflow.db`): parameters,
+metrics (AUC, Gini, KS, Brier, cross-validation AUC per fold), feature importance,
+calibration figure and the trained model with its input signature.
+
+```bash
+mlflow ui --backend-store-uri sqlite:///mlflow.db   # then open http://127.0.0.1:5000
+```
+
 ## Automated tests
 
 ```bash
@@ -83,7 +93,7 @@ The same tests run on GitHub Actions at every push (see the badge above).
 - [x] Baseline model: logistic regression (ROC-AUC, Gini, KS)
 - [x] Calibration (reliability curve, Brier score) and business decision threshold
 - [x] Gradient boosting (LightGBM) with cross-validation
-- [ ] Experiment tracking with MLflow
+- [x] Experiment tracking with MLflow
 - [ ] Explainability with SHAP: global and per client (reason codes)
 - [ ] REST API with FastAPI (`/predict` returns probability and reasons)
 - [ ] Docker

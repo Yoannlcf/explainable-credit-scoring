@@ -10,6 +10,7 @@ Run from the project root (after src.clean):
 from pathlib import Path
 
 import joblib
+import mlflow
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
@@ -18,7 +19,9 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from src.clean import CLEAN_PATH
 from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, split_train_test
+from src.calibration import brier_score
 from src.metrics import credit_metrics
+from src.tracking import log_model, start_run
 
 MODEL_PATH = Path("models") / "baseline_logreg.joblib"
 
@@ -63,29 +66,40 @@ def main() -> None:
     print(f"Train: {len(X_train):,} clients ({y_train.mean():.1%} defaults)")
     print(f"Test:  {len(X_test):,} clients ({y_test.mean():.1%} defaults)\n")
 
-    model = build_model()
-    model.fit(X_train, y_train)
+    # Everything inside this "with" block is recorded in one MLflow run.
+    with start_run("logistic_regression"):
+        model = build_model()
+        model.fit(X_train, y_train)
+        mlflow.log_params({
+            "model_type": "logistic_regression",
+            "n_features": X_train.shape[1],
+            # regularisation strength (scikit-learn >= 1.10 uses alpha; C is deprecated)
+            "alpha": model.named_steps["model"].alpha,
+        })
 
-    # predict_proba returns 2 columns: P(no default), P(default). We keep the second one.
-    proba_train = model.predict_proba(X_train)[:, 1]
-    proba_test = model.predict_proba(X_test)[:, 1]
+        # predict_proba returns 2 columns: P(no default), P(default). We keep the second one.
+        proba_train = model.predict_proba(X_train)[:, 1]
+        proba_test = model.predict_proba(X_test)[:, 1]
 
-    print(f"{'set':<8}{'AUC':>8}{'Gini':>8}{'KS':>8}")
-    for name, y, proba in [("train", y_train, proba_train), ("test", y_test, proba_test)]:
-        m = credit_metrics(y, proba)
-        print(f"{name:<8}{m['auc']:>8.4f}{m['gini']:>8.4f}{m['ks']:>8.4f}")
+        print(f"{'set':<8}{'AUC':>8}{'Gini':>8}{'KS':>8}")
+        for name, y, proba in [("train", y_train, proba_train), ("test", y_test, proba_test)]:
+            m = credit_metrics(y, proba)
+            print(f"{name:<8}{m['auc']:>8.4f}{m['gini']:>8.4f}{m['ks']:>8.4f}")
+            mlflow.log_metrics({f"{name}_{key}": value for key, value in m.items()})  # train_auc...
+        mlflow.log_metric("test_brier", brier_score(y_test, proba_test))
 
-    accuracy = (model.predict(X_test) == y_test).mean()
-    always_no_default = (y_test == 0).mean()
-    print(f"\nAccuracy on test:                    {accuracy:.1%}")
-    print(f"Accuracy of 'nobody ever defaults':  {always_no_default:.1%}  <- why accuracy is misleading")
+        accuracy = (model.predict(X_test) == y_test).mean()
+        always_no_default = (y_test == 0).mean()
+        print(f"\nAccuracy on test:                    {accuracy:.1%}")
+        print(f"Accuracy of 'nobody ever defaults':  {always_no_default:.1%}  <- why accuracy is misleading")
 
-    print("\nLargest coefficients (positive = riskier):")
-    print(top_coefficients(model).round(3).to_string())
+        print("\nLargest coefficients (positive = riskier):")
+        print(top_coefficients(model).round(3).to_string())
 
-    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, MODEL_PATH)
-    print(f"\nModel saved to {MODEL_PATH}")
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(model, MODEL_PATH)
+        log_model(model, X_train)
+        print(f"\nModel saved to {MODEL_PATH} and logged to MLflow")
 
 
 if __name__ == "__main__":
